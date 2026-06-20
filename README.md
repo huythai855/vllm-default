@@ -29,6 +29,20 @@ Use `vllm.extraArgs` for flags not represented by a dedicated value, and
 `extraEnv` for arbitrary environment variables. Enable `persistence.enabled`
 to retain the Hugging Face model cache between pod restarts.
 
+CPU-based autoscaling is enabled by default:
+
+```yaml
+autoscaling:
+  enabled: true
+  minReplicas: 1
+  maxReplicas: 3
+  targetCPUUtilizationPercentage: 70
+```
+
+The cluster must have Metrics Server available, and every new replica needs
+its own GPU or MIG resource. Set `autoscaling.enabled: false` to use the fixed
+`replicaCount` instead.
+
 Select a full GPU or a MIG profile with `gpu.resourceName`:
 
 ```bash
@@ -43,17 +57,4 @@ a MIG profile:
 
 ```bash
 kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{"\\n"}{.status.allocatable}{"\\n\\n"}{end}'
-```
-
-Ingress is enabled by default at `http://llm2.vts-ai.space`. To enable TLS,
-provide a TLS Secret (or add annotations for your cert-manager setup):
-
-```yaml
-ingress:
-  enabled: true
-  className: nginx
-  host: llm2.vts-ai.space
-  tls:
-    enabled: true
-    secretName: llm2-vts-ai-space-tls
 ```

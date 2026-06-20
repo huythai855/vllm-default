@@ -1,5 +1,11 @@
 replicaCount: 1
 
+autoscaling:
+  enabled: true
+  minReplicas: 1
+  maxReplicas: 3
+  targetCPUUtilizationPercentage: 70
+
 image:
   repository: vllm/vllm-openai
   tag: latest
@@ -51,7 +57,7 @@ ingress:
     secretName: llm2-vts-ai-space-tls
 
 gpu:
-  resourceName: nvidia.com/mig-1g.6gb # nvidia.com/gpu / nvidia.com/mig-2g.12gb.
+  resourceName: nvidia.com/mig-1g.6gb # nvidia.com/gpu / nvidia.com/mig-2g.12gb
   count: 1
 
 resources:
