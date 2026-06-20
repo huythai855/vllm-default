@@ -1,0 +1,76 @@
+replicaCount: 1
+
+image:
+  repository: vllm/vllm-openai
+  tag: latest
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# These values are exposed to the vLLM container as environment variables.
+vllm:
+  model: Qwen/Qwen2.5-0.5B-Instruct
+  servedModelName: ""
+  host: 0.0.0.0
+  port: 8000
+  tensorParallelSize: 1
+  gpuMemoryUtilization: "0.90"
+  maxModelLen: ""
+  dtype: auto
+  trustRemoteCode: false
+  extraArgs: []
+  # Example:
+  # extraArgs:
+  #   - --enable-prefix-caching
+
+# Extra environment variables, useful for VLLM_* or Hugging Face settings.
+extraEnv: []
+# - name: VLLM_LOGGING_LEVEL
+#   value: INFO
+
+# Reference an existing Secret without storing a Hugging Face token in values.
+huggingFaceTokenSecret:
+  name: ""
+  key: token
+
+service:
+  type: ClusterIP
+  port: 8000
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations: {}
+  host: llm2.vts-ai.space
+  path: /
+  pathType: Prefix
+  tls:
+    enabled: false
+    secretName: llm2-vts-ai-space-tls
+
+gpu:
+  resourceName: nvidia.com/mig-1g.6gb # nvidia.com/gpu / nvidia.com/mig-2g.12gb.
+  count: 1
+
+resources:
+  requests:
+    cpu: "2"
+    memory: 8Gi
+  limits: {}
+
+persistence:
+  enabled: false
+  existingClaim: ""
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 50Gi
+  mountPath: /root/.cache/huggingface
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

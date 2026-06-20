@@ -1,0 +1,11 @@
+vLLM is available inside the cluster at:
+  http://{{ include "vllm.fullname" . }}:{{ .Values.service.port }}/v1
+{{- if .Values.ingress.enabled }}
+
+Ingress endpoint:
+  http{{ if .Values.ingress.tls.enabled }}s{{ end }}://{{ .Values.ingress.host }}/v1
+{{- end }}
+
+To test it locally:
+  kubectl port-forward service/{{ include "vllm.fullname" . }} 8000:{{ .Values.service.port }}
+  curl http://127.0.0.1:8000/v1/models

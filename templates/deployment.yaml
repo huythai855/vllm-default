@@ -1,0 +1,129 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "vllm.fullname" . }}
+  labels:
+    {{- include "vllm.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "vllm.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ toJson .Values.vllm | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "vllm.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: vllm
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              set -- vllm serve "$MODEL" \
+                --host "$HOST" \
+                --port "$PORT" \
+                --tensor-parallel-size "$TENSOR_PARALLEL_SIZE" \
+                --gpu-memory-utilization "$GPU_MEMORY_UTILIZATION" \
+                --dtype "$DTYPE"
+              [ -z "$SERVED_MODEL_NAME" ] || set -- "$@" --served-model-name "$SERVED_MODEL_NAME"
+              [ -z "$MAX_MODEL_LEN" ] || set -- "$@" --max-model-len "$MAX_MODEL_LEN"
+              [ "$TRUST_REMOTE_CODE" != "true" ] || set -- "$@" --trust-remote-code
+              {{ range .Values.vllm.extraArgs }}
+              set -- "$@" {{ . | quote }}
+              {{ end }}
+              exec "$@"
+          env:
+            - name: MODEL
+              value: {{ required "vllm.model is required" .Values.vllm.model | quote }}
+            - name: SERVED_MODEL_NAME
+              value: {{ .Values.vllm.servedModelName | quote }}
+            - name: HOST
+              value: {{ .Values.vllm.host | quote }}
+            - name: PORT
+              value: {{ .Values.vllm.port | quote }}
+            - name: TENSOR_PARALLEL_SIZE
+              value: {{ .Values.vllm.tensorParallelSize | quote }}
+            - name: GPU_MEMORY_UTILIZATION
+              value: {{ .Values.vllm.gpuMemoryUtilization | quote }}
+            - name: MAX_MODEL_LEN
+              value: {{ .Values.vllm.maxModelLen | quote }}
+            - name: DTYPE
+              value: {{ .Values.vllm.dtype | quote }}
+            - name: TRUST_REMOTE_CODE
+              value: {{ .Values.vllm.trustRemoteCode | quote }}
+            {{- if .Values.huggingFaceTokenSecret.name }}
+            - name: HF_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.huggingFaceTokenSecret.name | quote }}
+                  key: {{ .Values.huggingFaceTokenSecret.key | quote }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.vllm.port }}
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            failureThreshold: 60
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+          resources:
+            requests:
+              {{- toYaml .Values.resources.requests | nindent 14 }}
+            limits:
+              {{ .Values.gpu.resourceName }}: {{ .Values.gpu.count }}
+              {{- with .Values.resources.limits }}
+              {{- toYaml . | nindent 14 }}
+              {{- end }}
+          {{- if .Values.persistence.enabled }}
+          volumeMounts:
+            - name: model-cache
+              mountPath: {{ .Values.persistence.mountPath }}
+          {{- end }}
+      {{- if .Values.persistence.enabled }}
+      volumes:
+        - name: model-cache
+          persistentVolumeClaim:
+            claimName: {{ include "vllm.claimName" . }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

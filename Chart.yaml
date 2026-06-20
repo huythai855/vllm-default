@@ -1,0 +1,7 @@
+apiVersion: v2
+name: vllm
+description: A simple Helm chart for deploying an OpenAI-compatible vLLM server
+type: application
+version: 0.1.0
+appVersion: "latest"
+
